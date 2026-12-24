@@ -63,5 +63,15 @@ export function useMoneyLink(userId, ym) {
     }
   }, [moneyRaw, ym]);
 
-  return { summary, status, reload: load };
+  // Full normalized Money state, for views that need more than one month (FinanceTab).
+  const moneyState = useMemo(() => {
+    if (!moneyRaw) return null;
+    try {
+      return normalizeMoney(moneyRaw, blankMoney());
+    } catch {
+      return null;
+    }
+  }, [moneyRaw]);
+
+  return { summary, state: moneyState, status, reload: load };
 }

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import FormSheet from "./FormSheet";
+import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, SectionTitle, Segmented, Stat } from "./ui";
 import { LOG_CATS, TRAVEL_MODES, logsInMonth, sumBy, toMXN, today } from "../lib/model";
 import { ymAdd } from "../money/model";
@@ -28,9 +29,11 @@ const CAT_EMOJI = { กิน: "🌮", เดินทาง: "🚶", ของ�
 export default function LogTab({ mx, money }) {
   const { state, save, remove } = mx;
   const rate = money.summary?.rate || state.settings.rate;
-  const [ym, setYm] = useState(today().slice(0, 7));
-  const [cat, setCat] = useState("all");
-  const [edit, setEdit] = useState(null);
+  const [ym, setYm] = useQueryState("month", today().slice(0, 7));
+  const [cat, setCat] = useQueryState("cat", "all");
+  const er = useEditRoute((id) => state.logs.find((x) => x.id === id), (kind) => ({ cat: kind || "กิน", date: today(), cur: "MXN", mode: kind === "เดินทาง" ? "เดิน" : "" }));
+  const edit = er.edit;
+  const setEdit = (v) => (v ? er.open(v, v.id ? "" : v.cat || "") : er.close());
 
   const monthLogs = useMemo(() => logsInMonth(state.logs, ym), [state.logs, ym]);
   const shown = (cat === "all" ? monthLogs : monthLogs.filter((l) => l.cat === cat)).sort((a, b) => (b.date || "").localeCompare(a.date || ""));

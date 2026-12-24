@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { MapPin, Phone, Plus } from "lucide-react";
 import FormSheet from "./FormSheet";
+import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, LinkText, SectionTitle } from "./ui";
 import { HOME_STATUS, SERVICE_KINDS, daysUntil, intlDigits, mapsUrl, nextDueDate, serviceMonthly, waUrl } from "../lib/model";
 import { dateLabel, fmtMoney, relDays } from "../lib/format";
@@ -85,7 +85,18 @@ const homeLabel = Object.fromEntries(HOME_STATUS.map((k) => [k.id, k.label]));
 export default function HomeTab({ mx }) {
   const { state, save, remove } = mx;
   const rate = state.settings.rate;
-  const [edit, setEdit] = useState(null); // { list, value }
+  // { list, value } — in the URL as ?edit=<id> or ?edit=new:<list>
+  const NEW = { homes: { status: "current", cur: "MXN" }, services: { kind: "sim", cur: "MXN", cycle: "month" }, contacts: {} };
+  const findAny = (id) => {
+    for (const list of ["homes", "services", "contacts"]) {
+      const value = state[list].find((x) => x.id === id);
+      if (value) return { list, value };
+    }
+    return null;
+  };
+  const er = useEditRoute(findAny, (kind) => (NEW[kind] ? { list: kind, value: { ...NEW[kind] } } : null));
+  const edit = er.edit;
+  const setEdit = (e) => (!e ? er.close() : e.value?.id ? er.open({ id: e.value.id }) : er.open(e, e.list));
 
   const order = { current: 0, next: 1, past: 2 };
   const homes = [...state.homes].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3));

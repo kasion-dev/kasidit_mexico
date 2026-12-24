@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ExternalLink, ListPlus, MapPin, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import FormSheet from "./FormSheet";
+import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, Field, Segmented, Stat } from "./ui";
 import { PLACE_AREAS, mapsUrl, num, today, uid } from "../lib/model";
 import { CDMX_PLACES } from "../data/places";
@@ -30,9 +31,11 @@ export const PLACE_FIELDS = [
 
 export default function PlacesTab({ mx }) {
   const { state, save, remove, setState } = mx;
-  const [filter, setFilter] = useState("want");
-  const [q, setQ] = useState("");
-  const [edit, setEdit] = useState(null);
+  const [filter, setFilter] = useQueryState("filter", "want");
+  const [q, setQ] = useQueryState("q", "");
+  const er = useEditRoute((id) => state.places.find((x) => x.id === id), () => ({ status: filter === "been" ? "been" : "want", area: "X", date: today() }));
+  const edit = er.edit;
+  const setEdit = (v) => (v ? er.open(v) : er.close());
 
   const been = state.places.filter((p) => p.status === "been");
   const want = state.places.filter((p) => p.status !== "been");

@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { Boxes, CalendarCheck, CloudOff, ExternalLink, Home, LayoutDashboard, MapPin, ReceiptText, RefreshCw } from "lucide-react";
+import { Boxes, CalendarCheck, CloudOff, ExternalLink, Home, LayoutDashboard, MapPin, PiggyBank, ReceiptText, RefreshCw } from "lucide-react";
 import { useAuth } from "./hooks/useAuth";
 import { useMexico, useMoneyLink } from "./hooks/useMexico";
 import { APP_VERSION, today } from "./lib/model";
 import { cn } from "./lib/utils";
+import { closeParam, navigate, usePath, useQueryState } from "./lib/route";
 import LoginScreen from "./components/LoginScreen";
 import AccountSheet from "./components/AccountSheet";
 import OverviewTab from "./components/OverviewTab";
@@ -12,10 +12,12 @@ import ItemsTab from "./components/ItemsTab";
 import LogTab from "./components/LogTab";
 import PlacesTab from "./components/PlacesTab";
 import PlansTab from "./components/PlansTab";
+import FinanceTab from "./components/FinanceTab";
 
 const TABS = [
   { id: "overview", label: "ภาพรวม", icon: LayoutDashboard },
   { id: "plans", label: "แผน", icon: CalendarCheck },
+  { id: "money", label: "เงิน", icon: PiggyBank },
   { id: "home", label: "บ้าน·ซิม", icon: Home },
   { id: "items", label: "ของ", icon: Boxes },
   { id: "log", label: "กิน·เดินทาง", icon: ReceiptText },
@@ -26,20 +28,15 @@ function Shell({ user }) {
   const mx = useMexico(user.uid);
   const ym = today().slice(0, 7);
   const money = useMoneyLink(user.uid, ym);
-  const [tab, setTab] = useState(() => {
-    try {
-      return sessionStorage.getItem("kmx_tab") || "overview";
-    } catch {
-      return "overview";
-    }
-  });
-  const [account, setAccount] = useState(false);
+  // Tab = URL path (/ = overview); filters, sheets and edits live in the query string (see lib/route.js).
+  const path = usePath().replace(/\/+$/, "") || "/";
+  const tab = TABS.find((t) => "/" + t.id === path)?.id || "overview";
+  const [sheet, setSheet] = useQueryState("sheet", "", { push: true });
+  const account = sheet === "account";
+  const setAccount = (v) => (v ? setSheet("account") : closeParam("sheet"));
 
   const goTab = (t) => {
-    setTab(t);
-    try {
-      sessionStorage.setItem("kmx_tab", t);
-    } catch {}
+    navigate(t === "overview" ? "/" : "/" + t);
     window.scrollTo({ top: 0 });
   };
 
@@ -111,6 +108,7 @@ function Shell({ user }) {
       <main className="mx-auto max-w-5xl px-3 py-4 sm:px-4 sm:py-5">
         {tab === "overview" && <OverviewTab mx={mx} money={money} goTab={goTab} ym={ym} />}
         {tab === "plans" && <PlansTab mx={mx} />}
+        {tab === "money" && <FinanceTab mx={mx} money={money} />}
         {tab === "home" && <HomeTab mx={mx} />}
         {tab === "items" && <ItemsTab mx={mx} />}
         {tab === "log" && <LogTab mx={mx} money={money} />}
@@ -121,7 +119,7 @@ function Shell({ user }) {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
         aria-label="เมนูหลัก"
       >
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-7">
           {TABS.map((t) => (
             <button
               key={t.id}

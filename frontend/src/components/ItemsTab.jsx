@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ExternalLink, Minus, Plus, Search } from "lucide-react";
 import FormSheet from "./FormSheet";
+import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, Field, Segmented, Stat } from "./ui";
 import { ITEM_CATS, ITEM_STATUS, ROOMS, num, toMXN, today } from "../lib/model";
 import { dateLabel, fmtMoney } from "../lib/format";
@@ -25,10 +26,12 @@ const statusTone = { have: "good", ordered: "accent", want: "warn", gone: "dim" 
 export default function ItemsTab({ mx }) {
   const { state, save, remove } = mx;
   const rate = state.settings.rate;
-  const [filter, setFilter] = useState("have");
-  const [q, setQ] = useState("");
-  const [group, setGroup] = useState("room");
-  const [edit, setEdit] = useState(null);
+  const [filter, setFilter] = useQueryState("filter", "have");
+  const [q, setQ] = useQueryState("q", "");
+  const [group, setGroup] = useQueryState("group", "room");
+  const er = useEditRoute((id) => state.items.find((x) => x.id === id), () => ({ status: filter === "all" || filter === "gone" ? "have" : filter, qty: 1, cur: "MXN", cat: ITEM_CATS[0], date: today() }));
+  const edit = er.edit;
+  const setEdit = (v) => (v ? er.open(v) : er.close());
 
   const counts = useMemo(() => {
     const c = { all: state.items.length };

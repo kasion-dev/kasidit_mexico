@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Check, Clock, ExternalLink, Plus } from "lucide-react";
 import FormSheet from "./FormSheet";
+import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, LinkText, Segmented, Stat } from "./ui";
 import { PLAN_CATS, PLAN_STATUS, daysUntil, parseLinks, today } from "../lib/model";
 import { dateLabel, relDays } from "../lib/format";
@@ -31,8 +32,10 @@ function hostLabel(url) {
 
 export default function PlansTab({ mx }) {
   const { state, save, remove } = mx;
-  const [filter, setFilter] = useState("open");
-  const [edit, setEdit] = useState(null);
+  const [filter, setFilter] = useQueryState("filter", "open");
+  const er = useEditRoute((id) => state.plans.find((x) => x.id === id), () => ({ status: "todo", cat: PLAN_CATS[0], date: today() }));
+  const edit = er.edit;
+  const setEdit = (v) => (v ? er.open(v) : er.close());
   const t = today();
 
   const plans = state.plans;
