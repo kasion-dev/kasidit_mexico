@@ -5,13 +5,15 @@
   "scripts": {
     "build": "cd frontend && npm install && npm run build",
     "test": "node --test --test-force-exit test/*.test.mjs",
-    "dev": "wrangler dev",
+    "test:browser": "node --test --test-force-exit test/browser.mjs",
+    "dev": "wrangler dev --infer-origin-from-routes=false",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
     "jose": "^5.9.6"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "wrangler": "^4.47.0"
   }
 }

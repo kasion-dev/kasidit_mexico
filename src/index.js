@@ -84,6 +84,27 @@ async function saveIfUnchanged(env, { uid, key, email, text, baseRev }) {
   return res.meta.changes > 0;
 }
 
+/**
+ * Everything that is not the API: the built files, over https only and with the
+ * headers that keep other sites from framing the app. No
+ * Cross-Origin-Opener-Policy: it would cut off the Google sign-in window.
+ */
+async function page(request, url, env) {
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.protocol === "http:" && !local) {
+    url.protocol = "https:";
+    return Response.redirect(url.href, 301);
+  }
+  const res = await env.ASSETS.fetch(request);
+  const headers = new Headers(res.headers);
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("x-frame-options", "DENY");
+  headers.set("content-security-policy", "frame-ancestors 'none'");
+  if (!local) headers.set("strict-transport-security", "max-age=31536000");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -151,6 +172,6 @@ export default {
 
     if (url.pathname.startsWith("/api/")) return new Response("not found", { status: 404 });
 
-    return env.ASSETS.fetch(request);
+    return page(request, url, env);
   },
 };
