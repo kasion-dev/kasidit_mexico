@@ -77,7 +77,7 @@ function formatNumberInput(v) {
   if (v === "" || v == null) return "";
   const n = Number(v);
   if (!Number.isFinite(n)) return "";
-  return (n < 0 ? "-" : "") + formatDraft(String(Math.round(Math.abs(n) * 100) / 100));
+  return (n < 0 ? "-" : "") + formatDraft(String(Math.round(Math.abs(n) * 1e6) / 1e6));
 }
 
 /** Number input with thousands separators; stores a number or "". */

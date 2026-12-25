@@ -16,7 +16,7 @@ import { Card, Chip, Empty, SectionTitle, Stat } from "./ui";
 import { fmtMoney, ymLabel } from "../lib/format";
 import { today } from "../lib/model";
 import { cn } from "../lib/utils";
-import { buildSchedule, debtPriority, payoffMonth, summarize, ymAdd } from "../money/model";
+import { buildSchedule, debtPriority, debtsAt, payoffMonth, summarize, ymAdd } from "../money/model";
 import { START_MONTH } from "../money/constants";
 
 // ---------------------------------------------------------------------------
@@ -124,13 +124,13 @@ export default function FinanceTab({ mx, money }) {
         const fixed = s.rent + s.other;
         const left = s.remaining;
         const buy = buys[m.ym]?.total || 0;
-        const save = left - buy;
+        const save = left - buy + s.savings; // savings already planned in Money are savings too
         cum += save;
         const budget = pool + Math.max(0, left) * (1 - SAVE_SHARE);
         pool = Math.max(0, budget - buy);
         return { m, s, fixed, left, buy, save, cum, budget };
       });
-    const debts = debtPriority(st.debts).map((d) => ({ ...d, payoff: payoffMonth(sched, d.id) }));
+    const debts = debtPriority(debtsAt(st.debts, rows[0].m)).map((d) => ({ ...d, payoff: payoffMonth(sched, d.id) }));
     const allDebts = st.debts.map((d) => ({ ...d, payoff: payoffMonth(sched, d.id) }));
     return { rows, debts, allDebts };
   }, [st, cur, buys]);
@@ -305,6 +305,7 @@ export default function FinanceTab({ mx, money }) {
         </Node>
         <Arrow label="สิ่งที่เหลือ = เงินที่เลือกได้ว่าจะทำอะไร" />
         <Node n="4" icon={PiggyBank} title="เงินเหลือ" amount={fmtMoney(row.left)} tone={row.left >= 0 ? "var(--color-good)" : "var(--color-bad)"} sub={`แบ่ง: เก็บ ≥ ${SAVE_SHARE * 100}% · ซื้อของ ≤ ${(1 - SAVE_SHARE) * 100}%`} open={open === "left"} onToggle={() => setOpen(open === "left" ? "" : "left")}>
+          {s.savings > 0 ? <Row name="เก็บไว้ในแผน Money แล้ว" value={fmtMoney(s.savings)} dim /> : null}
           <Row name={`เก็บอย่างน้อย ${SAVE_SHARE * 100}%`} value={fmtMoney(Math.max(0, row.left) * SAVE_SHARE)} />
           <Row name={`ซื้อของได้ไม่เกิน ${(1 - SAVE_SHARE) * 100}%`} value={fmtMoney(Math.max(0, row.left) * (1 - SAVE_SHARE))} />
           <Row name="งบซื้อสะสม (รวมเดือนก่อนที่ไม่ได้ใช้)" value={fmtMoney(row.budget)} />

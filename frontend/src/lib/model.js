@@ -4,8 +4,10 @@
 // personal ships in the bundle.
 // ---------------------------------------------------------------------------
 
+import { merge3 } from "./sync.js";
+
 export const KV_KEY = "mexico_state";
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.1.0";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD local
@@ -111,6 +113,11 @@ export function normalize(raw) {
   };
 }
 
+/** Merge two copies of the state that both started from `base` (see lib/sync.js). */
+export function mergeMexico(base, local, remote) {
+  return merge3(normalize(base), normalize(local), normalize(remote));
+}
+
 // Generic list helpers: state[list] is an array of objects with `id`.
 export function upsert(state, list, item) {
   const rows = state[list] || [];
@@ -123,6 +130,9 @@ export function removeRow(state, list, id) {
 }
 
 export const num = (v) => (v === "" || v == null ? 0 : Number(v) || 0);
+
+/** Pieces of an item: no number means one, 0 means none left. */
+export const qtyOf = (item) => (item.qty === "" || item.qty == null ? 1 : num(item.qty));
 
 export function toMXN(amount, cur, rate) {
   return cur === "THB" ? num(amount) * rate : num(amount);

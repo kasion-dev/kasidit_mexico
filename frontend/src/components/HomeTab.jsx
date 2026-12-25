@@ -82,9 +82,9 @@ export function ContactButtons({ phone, name }) {
 const kindLabel =Object.fromEntries(SERVICE_KINDS.map((k) => [k.id, k.label]));
 const homeLabel = Object.fromEntries(HOME_STATUS.map((k) => [k.id, k.label]));
 
-export default function HomeTab({ mx }) {
+export default function HomeTab({ mx, money }) {
   const { state, save, remove } = mx;
-  const rate = state.settings.rate;
+  const rate = money.summary?.rate || state.settings.rate;
   // { list, value } — in the URL as ?edit=<id> or ?edit=new:<list>
   const NEW = { homes: { status: "current", cur: "MXN" }, services: { kind: "sim", cur: "MXN", cycle: "month" }, contacts: {} };
   const findAny = (id) => {

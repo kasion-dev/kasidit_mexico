@@ -18,6 +18,8 @@ npm run dev                      # Worker and API on http://localhost:8787
 (cd frontend && npm run dev)     # in a second terminal: Vite on http://localhost:5173, sends /api to 8787
 ```
 
+`npm test` checks the money figures and two devices saving at once, with invented data in a local database.
+
 Guest mode works without sign-in. Local data stays in the browser, because `OWNER_EMAILS` is not set locally.
 
 ## Deploy
@@ -40,6 +42,7 @@ npm run deploy
 - The D1 database `kasidit-money-db` belongs to the `kasidit-money` project, and so do its migrations. Never add or run migrations from here.
 - This Worker writes only the `mexico_state` key. `money_state` is read-only here.
 - `cdmx_trip_planner` (cdmx.kasion.dev) writes the same `mexico_state` record: visited places and `settings.trip`. Keep those shapes in step.
-- `frontend/src/money/` is a hand copy of the model in `kasidit-money`. Change the original first, then copy it here, or the two apps will show different totals. Keep the import line in `model.js`: its path differs.
+- Several devices can be open at once: each save names the server version it started from (`x-base-rev`), and the app merges when another save came first (`frontend/src/lib/sync.js`). A save without that header, as `cdmx_trip_planner` does, still replaces the whole record.
+- `frontend/src/money/` is a hand copy of the model in `kasidit-money`. Change the original first, then copy it here, or the two apps will show different totals. Keep the import line in `model.js`: its path differs. `frontend/src/lib/sync.js`, `frontend/src/hooks/useSyncedState.js` and `test/money-cases.json` are copies too; `npm test` compares them when both projects are side by side.
 - Every account starts blank. Never put personal data in the code: this repository is public.
 - A new hostname must be added to the authorized domains in Firebase Authentication, or sign-in fails.

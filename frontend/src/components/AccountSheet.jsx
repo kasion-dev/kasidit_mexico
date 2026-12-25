@@ -5,6 +5,7 @@ import Sheet from "./Sheet";
 import { Button, Chip, NumField } from "./ui";
 import { useAuth } from "../hooks/useAuth";
 import { normalize, today } from "../lib/model";
+import { dateLabel } from "../lib/format";
 
 const SYNC_TEXT = {
   idle: ["ซิงก์แล้ว", "good"],
@@ -22,6 +23,21 @@ const MONEY_TEXT = {
   guest: ["ไม่ได้ล็อกอิน", "warn"],
   idle: ["–", "dim"],
 };
+
+const RATE_SOURCE = { google: "Google", ecb: "ECB", erapi: "ExchangeRate-API" };
+
+/** The rate in use, and where it comes from. */
+function RateLine({ money, fallback }) {
+  const rate = money.summary?.rate;
+  const live = money.state?.settings.liveRate;
+  let from = "อัตราสำรองด้านบน";
+  if (rate) from = live && live.rate === rate ? `Money · ${RATE_SOURCE[live.source] || live.source} · เรทวันที่ ${dateLabel(live.day)}` : "Money";
+  return (
+    <span className="num text-xs text-dim">
+      ใช้อยู่ 1 THB = {rate || fallback} MXN · {from}
+    </span>
+  );
+}
 
 export default function AccountSheet({ open, onClose, mx, money }) {
   const { user, signOutUser } = useAuth();
@@ -75,6 +91,7 @@ export default function AccountSheet({ open, onClose, mx, money }) {
           value={mx.state.settings.rate}
           onChange={(v) => mx.setState((s) => ({ ...s, settings: { ...s.settings, rate: v || 0.5134 } }))}
         />
+        <RateLine money={money} fallback={mx.state.settings.rate} />
       </label>
 
       <div className="grid grid-cols-2 gap-2">

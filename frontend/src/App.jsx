@@ -109,8 +109,8 @@ function Shell({ user }) {
         {tab === "overview" && <OverviewTab mx={mx} money={money} goTab={goTab} ym={ym} />}
         {tab === "plans" && <PlansTab mx={mx} />}
         {tab === "money" && <FinanceTab mx={mx} money={money} />}
-        {tab === "home" && <HomeTab mx={mx} />}
-        {tab === "items" && <ItemsTab mx={mx} />}
+        {tab === "home" && <HomeTab mx={mx} money={money} />}
+        {tab === "items" && <ItemsTab mx={mx} money={money} />}
         {tab === "log" && <LogTab mx={mx} money={money} />}
         {tab === "places" && <PlacesTab mx={mx} />}
       </main>

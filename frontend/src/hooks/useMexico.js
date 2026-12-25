@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSyncedState, getAuthToken } from "./useSyncedState";
-import { KV_KEY, makeBlank, normalize, removeRow, upsert, uid as newId } from "../lib/model";
+import { KV_KEY, makeBlank, mergeMexico, normalize, removeRow, upsert, uid as newId } from "../lib/model";
 import { clampYm, getMonth, normalize as normalizeMoney, makeBlank as blankMoney, summarize } from "../money/model";
 
 export function useMexico(userId) {
   const blank = useMemo(() => makeBlank(), []);
-  const [raw, setRaw, syncStatus] = useSyncedState(KV_KEY, blank, userId);
+  const [raw, setRaw, syncStatus] = useSyncedState(KV_KEY, blank, userId, mergeMexico);
   const state = useMemo(() => normalize(raw), [raw]);
 
   const setState = useCallback((fn) => setRaw((prev) => fn(normalize(prev))), [setRaw]);
@@ -31,7 +31,7 @@ export function useMoneyLink(userId, ym) {
       setStatus("guest");
       return;
     }
-    setStatus("loading");
+    setStatus((s) => (s === "ok" ? s : "loading")); // keep the figures on screen while refreshing
     try {
       const token = await getAuthToken();
       if (!token) return setStatus("guest");
@@ -49,6 +49,10 @@ export function useMoneyLink(userId, ym) {
 
   useEffect(() => {
     load();
+    // Money may have been edited in the other app in the meantime.
+    const onView = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onView);
+    return () => document.removeEventListener("visibilitychange", onView);
   }, [load]);
 
   const summary = useMemo(() => {

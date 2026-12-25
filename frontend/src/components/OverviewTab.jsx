@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { CalendarClock, ExternalLink, Home } from "lucide-react";
 import { Card, Chip, Empty, SectionTitle, Stat } from "./ui";
-import { daysUntil, logsInMonth, nextDueDate, num, serviceMonthly, sumBy, toMXN, today } from "../lib/model";
+import { daysUntil, logsInMonth, nextDueDate, num, qtyOf, serviceMonthly, sumBy, toMXN, today } from "../lib/model";
 import { dateLabel, fmtMoney, relDays, ymLabel } from "../lib/format";
 
 const STATUS_TONE = { good: "var(--color-good)", warn: "var(--color-warn)", bad: "var(--color-bad)" };
@@ -19,9 +19,9 @@ export default function OverviewTab({ mx, money, goTab, ym }) {
   const logged = Object.values(byCat).reduce((s, v) => s + v, 0);
   const services = state.services.reduce((s, x) => s + (x.cycle === "free" ? 0 : serviceMonthly(x, rate)), 0);
 
-  const itemsHave = state.items.filter((i) => (i.status || "have") === "have").reduce((s, i) => s + (num(i.qty) || 1), 0);
+  const itemsHave = state.items.filter((i) => (i.status || "have") === "have").reduce((s, i) => s + qtyOf(i), 0);
   const itemsWant = state.items.filter((i) => i.status === "want" || i.status === "ordered");
-  const wantCost = itemsWant.reduce((s, i) => s + toMXN(num(i.price) * (num(i.qty) || 1), i.cur, rate), 0);
+  const wantCost = itemsWant.reduce((s, i) => s + toMXN(num(i.price) * qtyOf(i), i.cur, rate), 0);
   const placesBeen = state.places.filter((p) => p.status === "been").length;
 
   // Trip budget: settings.trip is written by cdmx.kasion.dev (its rate = THB per 1 MXN).

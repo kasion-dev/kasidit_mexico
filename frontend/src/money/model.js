@@ -1,4 +1,4 @@
-import { START_MONTH, MAX_MONTHS } from "./constants";
+import { START_MONTH, MAX_MONTHS } from "./constants.js";
 
 // ---------------------------------------------------------------------------
 // Month keys ("YYYY-MM")
@@ -122,11 +122,20 @@ function cloneItems(items) {
   return (items || []).map((it) => ({ ...it }));
 }
 
+/** Month in which a debt's `balance` is counted (default START_MONTH; later = re-baselined). */
+export function debtStartYm(d) {
+  return d.startYm && ymDiff(START_MONTH, d.startYm) > 0 ? d.startYm : START_MONTH;
+}
+
+const cents = (n) => Math.round(n * 100) / 100;
+const owed = (d) => Math.max(0, cents(Number(d.balance) || 0));
+
 export function buildSchedule(state, untilYm) {
   const count = Math.max(1, ymDiff(START_MONTH, untilYm) + 1);
   const out = [];
   const remaining = {};
-  for (const d of state.debts) remaining[d.id] = Number(d.balance) || 0;
+  // A debt re-baselined to a later month owes nothing before that month.
+  for (const d of state.debts) remaining[d.id] = debtStartYm(d) === START_MONTH ? owed(d) : 0;
   const rules = state.bonusRules || [];
 
   let last = null;
@@ -135,10 +144,16 @@ export function buildSchedule(state, untilYm) {
     const stored = state.months[ym];
     const base = stored || last || { income: [], spend: [], rate: state.settings.defaultRate };
 
-    const rate = Number(stored ? stored.rate : base.rate) || state.settings.defaultRate;
+    const typed = Number(stored ? stored.rate : base.rate);
+    const rate = typed > 0 ? typed : Number(state.settings.defaultRate) > 0 ? Number(state.settings.defaultRate) : DEFAULT_RATE;
     // Items flagged `once` belong to their own month only and are not copied forward.
     const income = stored ? stored.income : cloneItems(base.income).filter((it) => !it.once);
     const spend = stored ? stored.spend : cloneItems(base.spend).filter((it) => !it.once);
+
+    // Debts re-baselined to this month start here with their stated balance.
+    for (const d of state.debts) {
+      if (debtStartYm(d) === ym && ym !== START_MONTH) remaining[d.id] = owed(d);
+    }
 
     // Debts
     const before = { ...remaining };
@@ -148,7 +163,7 @@ export function buildSchedule(state, untilYm) {
       const auto = Math.max(0, Math.min(Number(d.monthly) || 0, remaining[d.id]));
       const pay = override != null && override !== "" ? Math.max(0, Number(override) || 0) : auto;
       debts[d.id] = pay;
-      remaining[d.id] = Math.max(0, remaining[d.id] - pay);
+      remaining[d.id] = Math.max(0, cents(remaining[d.id] - pay)); // no float crumbs left to pay off
     }
 
     // Recurring bonus / KPI
@@ -179,6 +194,7 @@ export function buildSchedule(state, untilYm) {
       income,
       spend,
       rate,
+      rateManual: Boolean((stored || last)?.rateManual),
       debts,
       overrides: stored?.debts || {},
       bonus,
@@ -310,7 +326,15 @@ export function monthsToPayoff(debt) {
   const balance = Number(debt.balance) || 0;
   if (balance <= 0) return 0;
   if (monthly <= 0) return Infinity;
-  return Math.ceil(balance / monthly);
+  return Math.ceil(balance / monthly - 1e-9);
+}
+
+/**
+ * The debts as they stand at the start of `month`: balance = what is still owed.
+ * A debt that is counted from a later month keeps its stated balance.
+ */
+export function debtsAt(debts, month) {
+  return debts.map((d) => (ymDiff(debtStartYm(d), month.ym) < 0 ? d : { ...d, balance: month.remainingBefore[d.id] ?? d.balance }));
 }
 
 /**
@@ -396,6 +420,43 @@ export function removeBonusRule(state, id) {
   return { ...state, bonusRules: (state.bonusRules || []).filter((r) => r.id !== id), months };
 }
 
+// Free-text notes shown on the dashboard: { id, title, text, updatedAt }.
+export function upsertNote(state, note) {
+  const notes = state.notes || [];
+  const next = { ...note, id: note.id || Math.random().toString(36).slice(2, 10), updatedAt: Date.now() };
+  return { ...state, notes: notes.some((n) => n.id === next.id) ? notes.map((n) => (n.id === next.id ? next : n)) : [...notes, next] };
+}
+
+export function removeNote(state, id) {
+  return { ...state, notes: (state.notes || []).filter((n) => n.id !== id) };
+}
+
+/**
+ * Apply the daily THB→MXN rate (MXN per 1 THB) to the current month onward.
+ * Months the user typed a rate into (`rateManual`) and all past months keep
+ * their own rate. Returns the same object when nothing changes.
+ */
+export function applyLiveRate(state, fx, fromYm) {
+  const rate = Math.round(Number(fx?.rate) * 10000) / 10000;
+  if (!(rate > 0.2 && rate < 2) || state.settings.autoRate === false) return state;
+  const base = state.months[fromYm] ? state : materialize(state, fromYm);
+  let changed = base !== state;
+  const months = {};
+  for (const [ym, m] of Object.entries(base.months)) {
+    if (ym >= fromYm && !m.rateManual && m.rate !== rate) {
+      months[ym] = { ...m, rate };
+      changed = true;
+    } else {
+      months[ym] = m;
+    }
+  }
+  const prev = base.settings.liveRate;
+  const liveRate = { rate, day: fx.day, source: fx.source };
+  const sameLive = prev && prev.rate === rate && prev.day === liveRate.day && prev.source === liveRate.source;
+  if (!changed && base.settings.defaultRate === rate && sameLive) return state;
+  return { ...base, months, settings: { ...base.settings, defaultRate: rate, liveRate } };
+}
+
 export function updateSettings(state, patch) {
   return { ...state, settings: { ...state.settings, ...patch } };
 }
@@ -448,6 +509,8 @@ export function makeBlank() {
       display: "MXN",
       defaultRate: DEFAULT_RATE,
       horizon: 12,
+      autoRate: true,
+      liveRate: null,
       incomeNet: null,
       cashOnHand: null,
       cashTHB: null,
@@ -457,6 +520,7 @@ export function makeBlank() {
     },
     debts: [],
     bonusRules: [],
+    notes: [],
     months: {
       [START_MONTH]: { rate: DEFAULT_RATE, income: [], spend: [], debts: {}, bonus: {} },
     },
@@ -497,6 +561,7 @@ export function normalize(raw, seed) {
     settings: { ...seed.settings, ...(raw.settings || {}) },
     debts: Array.isArray(raw.debts) ? raw.debts : seed.debts,
     bonusRules: Array.isArray(raw.bonusRules) ? raw.bonusRules : [],
+    notes: Array.isArray(raw.notes) ? raw.notes : [],
     months: raw.months && raw.months[START_MONTH] ? raw.months : { ...seed.months, ...(raw.months || {}) },
   });
 }

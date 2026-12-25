@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getCachedIdToken, getFreshIdToken } from "./useAuth";
+import { getFreshIdToken } from "./useAuth";
+import { createSync } from "../lib/sync";
 
+/** The Firebase SDK keeps the token and renews it when it has expired. */
 export async function getAuthToken() {
-  return getCachedIdToken() || (await getFreshIdToken());
+  return getFreshIdToken();
 }
 
 function readLocal(storageKey, defaultValue) {
@@ -22,122 +24,60 @@ function readLocal(storageKey, defaultValue) {
  * offline-friendly) and kept in sync with the Worker's `/api/kv/:key`.
  *
  *  - Initial state is read synchronously from localStorage.
- *  - On mount / user change, the server value is fetched and wins. If the
- *    server has nothing yet, the local value is pushed up (first device).
- *  - Every update writes localStorage immediately and PUTs to the server
- *    after a short debounce (typing in an input shouldn't spam the API).
+ *  - The server copy is read on mount and whenever the app comes back into
+ *    view or online. Changes made here and elsewhere are merged (lib/sync.js).
+ *  - Every update writes localStorage immediately and is sent after a short
+ *    pause (typing in an input shouldn't spam the API). A save never replaces
+ *    a server copy this device has not seen.
  *  - The server may answer `owner: false` (or 403 on PUT): this account is
  *    not allowed to store data. The hook then stays local-only and reports
  *    status "readonly".
  *
- * Returns [value, update, status] with status "idle" | "syncing" | "offline" | "readonly".
+ * Returns [value, update, status, ready] with status "idle" | "syncing" | "offline" | "readonly".
+ * `ready` turns true once the first server pull has landed (or there is no
+ * server copy to wait for), so callers can safely auto-write after it.
  */
-export function useSyncedState(key, defaultValue, uid) {
+export function useSyncedState(key, defaultValue, uid, merge) {
   const storageKey = uid ? `u:${uid}:${key}` : null;
   const [value, setValue] = useState(() => readLocal(storageKey, defaultValue));
   const [status, setStatus] = useState("idle");
-  const timer = useRef(null);
-  const latest = useRef(value);
-  const readonly = useRef(false);
-  latest.current = value;
-
-  // cdmx.kasion.dev writes the same record: re-read the server copy whenever
-  // this tab comes back into view (unless an edit is still waiting to be sent),
-  // so a stale copy here never overwrites changes made on the other site.
-  const [pullTick, setPullTick] = useState(0);
-  useEffect(() => {
-    const onVis = () => {
-      if (document.visibilityState === "visible" && !timer.current) setPullTick((n) => n + 1);
-    };
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, []);
+  const [ready, setReady] = useState(false);
+  const doc = useRef(null);
 
   useEffect(() => {
-    let cancelled = false;
-    readonly.current = false;
-    const local = readLocal(storageKey, defaultValue);
-    setValue(local);
+    const d = createSync({
+      url: "/api/kv/" + key,
+      storageKey,
+      initial: defaultValue,
+      merge,
+      getToken: getAuthToken,
+      fetch: (...args) => fetch(...args),
+      storage: localStorage,
+      onValue: setValue,
+      onStatus: setStatus,
+      onReady: () => setReady(true),
+    });
+    doc.current = d;
+    setValue(d.get());
     setStatus("idle");
+    setReady(false);
     if (!storageKey) return;
 
-    (async () => {
-      const token = await getAuthToken();
-      if (!token || cancelled) return;
-      setStatus("syncing");
-      try {
-        const res = await fetch("/api/kv/" + key, { headers: { Authorization: "Bearer " + token } });
-        if (!res.ok) throw new Error("http " + res.status);
-        const data = await res.json();
-        if (cancelled) return;
-        if (data && data.owner === false) {
-          readonly.current = true;
-          setStatus("readonly");
-          return;
-        }
-        if (data && data.value != null) {
-          setValue(data.value);
-          localStorage.setItem(storageKey, JSON.stringify(data.value));
-        } else {
-          // Nothing on the server yet: seed it with whatever this device has.
-          await fetch("/api/kv/" + key, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-            body: JSON.stringify(local),
-          });
-        }
-        setStatus("idle");
-      } catch {
-        if (!cancelled) setStatus("offline");
-      }
-    })();
+    d.sync(true);
+    const onView = () => (document.visibilityState === "hidden" ? d.flush() : d.refresh());
+    document.addEventListener("visibilitychange", onView);
+    window.addEventListener("focus", onView);
+    window.addEventListener("online", onView);
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", onView);
+      window.removeEventListener("focus", onView);
+      window.removeEventListener("online", onView);
+      d.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey, pullTick]);
+  }, [storageKey]);
 
-  const push = useCallback(
-    async (next) => {
-      if (readonly.current) return;
-      const token = await getAuthToken();
-      if (!token) return;
-      setStatus("syncing");
-      try {
-        const res = await fetch("/api/kv/" + key, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          body: JSON.stringify(next),
-        });
-        if (res.status === 403) {
-          readonly.current = true;
-          setStatus("readonly");
-          return;
-        }
-        setStatus(res.ok ? "idle" : "offline");
-      } catch {
-        setStatus("offline");
-      }
-    },
-    [key]
-  );
+  const update = useCallback((nextOrFn) => doc.current.update(nextOrFn), []);
 
-  const update = useCallback(
-    (nextOrFn) => {
-      const next = typeof nextOrFn === "function" ? nextOrFn(latest.current) : nextOrFn;
-      latest.current = next;
-      setValue(next);
-      if (!storageKey) return;
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      if (readonly.current) return;
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        push(next);
-      }, 600);
-    },
-    [storageKey, push]
-  );
-
-  return [value, update, status];
+  return [value, update, status, ready];
 }

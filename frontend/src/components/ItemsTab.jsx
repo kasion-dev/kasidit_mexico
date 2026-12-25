@@ -3,7 +3,7 @@ import { ExternalLink, Minus, Plus, Search } from "lucide-react";
 import FormSheet from "./FormSheet";
 import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, Field, Segmented, Stat } from "./ui";
-import { ITEM_CATS, ITEM_STATUS, ROOMS, num, toMXN, today } from "../lib/model";
+import { ITEM_CATS, ITEM_STATUS, ROOMS, num, qtyOf, toMXN, today } from "../lib/model";
 import { dateLabel, fmtMoney } from "../lib/format";
 
 export const ITEM_FIELDS = [
@@ -23,9 +23,9 @@ export const ITEM_FIELDS = [
 const statusLabel = Object.fromEntries(ITEM_STATUS.map((s) => [s.id, s.label]));
 const statusTone = { have: "good", ordered: "accent", want: "warn", gone: "dim" };
 
-export default function ItemsTab({ mx }) {
+export default function ItemsTab({ mx, money }) {
   const { state, save, remove } = mx;
-  const rate = state.settings.rate;
+  const rate = money.summary?.rate || state.settings.rate;
   const [filter, setFilter] = useQueryState("filter", "have");
   const [q, setQ] = useQueryState("q", "");
   const [group, setGroup] = useQueryState("group", "room");
@@ -45,10 +45,10 @@ export default function ItemsTab({ mx }) {
     return true;
   });
 
-  const value = (list) => list.reduce((s, i) => s + toMXN(num(i.price) * (num(i.qty) || 1), i.cur, rate), 0);
+  const value = (list) => list.reduce((s, i) => s + toMXN(num(i.price) * qtyOf(i), i.cur, rate), 0);
   const haveValue = value(state.items.filter((i) => (i.status || "have") === "have"));
   const wantValue = value(state.items.filter((i) => i.status === "want" || i.status === "ordered"));
-  const pieces = state.items.filter((i) => (i.status || "have") === "have").reduce((s, i) => s + (num(i.qty) || 1), 0);
+  const pieces = state.items.filter((i) => (i.status || "have") === "have").reduce((s, i) => s + qtyOf(i), 0);
 
   const groups = useMemo(() => {
     const g = {};
@@ -59,7 +59,7 @@ export default function ItemsTab({ mx }) {
     return Object.entries(g).sort((a, b) => a[0].localeCompare(b[0], "th"));
   }, [rows, group]);
 
-  const bump = (i, d) => save("items", { ...i, qty: Math.max(0, (num(i.qty) || 1) + d) });
+  const bump = (i, d) => save("items", { ...i, qty: Math.max(0, qtyOf(i) + d) });
 
   return (
     <div className="flex flex-col gap-4">
@@ -108,7 +108,7 @@ export default function ItemsTab({ mx }) {
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <span className="text-sm font-semibold">{name}</span>
             <span className="num text-xs text-dim">
-              {list.reduce((s, i) => s + (num(i.qty) || 1), 0)} ชิ้น · {fmtMoney(value(list))}
+              {list.reduce((s, i) => s + qtyOf(i), 0)} ชิ้น · {fmtMoney(value(list))}
             </span>
           </div>
           <div className="divide-y divide-line">
@@ -134,7 +134,7 @@ export default function ItemsTab({ mx }) {
                   <button type="button" className="grid h-8 w-8 place-items-center text-dim" onClick={() => bump(i, -1)} aria-label="ลดจำนวน">
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <span className="num w-6 text-center text-sm font-semibold">{num(i.qty) || 1}</span>
+                  <span className="num w-6 text-center text-sm font-semibold">{qtyOf(i)}</span>
                   <button type="button" className="grid h-8 w-8 place-items-center text-dim" onClick={() => bump(i, 1)} aria-label="เพิ่มจำนวน">
                     <Plus className="h-3.5 w-3.5" />
                   </button>

@@ -1,0 +1,93 @@
+[
+  {
+    "name": "debts end by themselves and an overridden payment counts",
+    "state": {
+      "settings": { "defaultRate": 0.5 },
+      "debts": [
+        { "id": "a", "name": "Card", "monthly": 1000, "balance": 2500, "apr": 25 },
+        { "id": "b", "name": "Loan", "monthly": 500, "balance": 5000, "apr": null }
+      ],
+      "months": {
+        "2026-09": { "rate": 0.5, "income": [{ "id": "i", "amount": 10000, "cur": "MXN" }], "spend": [{ "id": "s", "cat": "ที่พัก", "amount": 3000, "cur": "MXN" }], "debts": {}, "bonus": {} },
+        "2026-10": { "rate": 0.5, "income": [{ "id": "i", "amount": 10000, "cur": "MXN" }], "spend": [{ "id": "s", "cat": "ที่พัก", "amount": 3000, "cur": "MXN" }], "debts": { "b": 2000 }, "bonus": {} }
+      }
+    },
+    "expect": {
+      "2026-09": { "debtTHB": 1500, "debtMXN": 750, "remaining": 6250, "totalDebtBefore": 7500, "totalDebtAfter": 6000 },
+      "2026-10": { "debtTHB": 3000, "debtMXN": 1500, "remaining": 5500, "totalDebtBefore": 6000, "totalDebtAfter": 3000 },
+      "2026-11": { "debtTHB": 1000, "debtMXN": 500, "remaining": 6500, "totalDebtBefore": 3000, "totalDebtAfter": 2000 },
+      "2027-04": { "debtTHB": 0, "debtMXN": 0, "remaining": 7000, "totalDebtBefore": 0, "totalDebtAfter": 0 }
+    },
+    "payoff": { "a": "2026-11", "b": "2027-03" },
+    "priority": { "2026-09": ["a", "b"], "2026-12": ["b"], "2027-04": [] }
+  },
+  {
+    "name": "a debt counted from a later month owes nothing before it",
+    "state": {
+      "settings": { "defaultRate": 0.5 },
+      "debts": [{ "id": "a", "name": "Phone", "monthly": 300, "balance": 1200, "apr": 0, "startYm": "2026-12" }],
+      "months": { "2026-09": { "rate": 0.5, "income": [], "spend": [], "debts": {}, "bonus": {} } }
+    },
+    "expect": {
+      "2026-11": { "debtTHB": 0, "totalDebtBefore": 0, "totalDebtAfter": 0 },
+      "2026-12": { "debtTHB": 300, "totalDebtBefore": 1200, "totalDebtAfter": 900 },
+      "2027-04": { "debtTHB": 0, "totalDebtBefore": 0 }
+    },
+    "payoff": { "a": "2027-03" },
+    "priority": { "2026-10": ["a"], "2027-01": ["a"], "2027-04": [] }
+  },
+  {
+    "name": "satang do not leave a crumb that delays the last payment by a month",
+    "state": {
+      "settings": { "defaultRate": 0.5 },
+      "debts": [{ "id": "a", "name": "Odd", "monthly": 100.1, "balance": 300.3, "apr": 0 }],
+      "months": { "2026-09": { "rate": 0.5, "income": [], "spend": [], "debts": {}, "bonus": {} } }
+    },
+    "expect": {
+      "2026-10": { "totalDebtBefore": 200.2, "totalDebtAfter": 100.1 },
+      "2026-11": { "debtTHB": 100.1, "totalDebtAfter": 0 },
+      "2026-12": { "debtTHB": 0, "totalDebtBefore": 0 }
+    },
+    "payoff": { "a": "2026-11" },
+    "priority": { "2026-11": ["a"], "2026-12": [] }
+  },
+  {
+    "name": "both currencies, savings, a one-time income and a quarterly KPI",
+    "state": {
+      "settings": { "defaultRate": 0.5 },
+      "debts": [],
+      "bonusRules": [{ "id": "k", "type": "kpi", "calc": "percent", "percent": 10, "kpi": 80, "cur": "MXN", "every": "quarterly", "start": "2026-09" }],
+      "months": {
+        "2026-09": {
+          "rate": 0.5,
+          "income": [
+            { "id": "i", "amount": 20000, "cur": "MXN" },
+            { "id": "t", "type": "extra", "amount": 1000, "cur": "THB" },
+            { "id": "o", "type": "bonus", "amount": 500, "cur": "MXN", "once": true }
+          ],
+          "spend": [{ "id": "s", "cat": "เก็บ", "amount": 2000, "cur": "MXN" }, { "id": "e", "cat": "กิน", "amount": "", "cur": "MXN" }],
+          "debts": {},
+          "bonus": {}
+        }
+      }
+    },
+    "expect": {
+      "2026-09": { "income": 22600, "savings": 2000, "other": 0, "remaining": 20600, "transferTHB": -1000 },
+      "2026-10": { "income": 20500, "remaining": 18500 },
+      "2026-12": { "income": 22100, "remaining": 20100 }
+    },
+    "payoff": {},
+    "priority": { "2026-09": [] }
+  },
+  {
+    "name": "an empty or zero rate never divides by zero",
+    "state": {
+      "settings": { "defaultRate": 0 },
+      "debts": [{ "id": "a", "name": "Loan", "monthly": "", "balance": -50, "apr": null }],
+      "months": { "2026-09": { "rate": "", "income": [{ "id": "i", "amount": 1000, "cur": "THB" }], "spend": [], "debts": {}, "bonus": {} } }
+    },
+    "expect": { "2026-09": { "rate": 0.5134, "income": 513.4, "remaining": 513.4, "totalDebtBefore": 0, "totalDebtAfter": 0 } },
+    "payoff": { "a": null },
+    "priority": { "2026-09": [] }
+  }
+]
