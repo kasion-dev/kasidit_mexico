@@ -68,6 +68,44 @@ test("ticks made on two devices in one month's checklist are both kept", async (
   assert.deepEqual((await load()).financeChecks["2026-12"].sort(), ["debt", "save"]);
 });
 
+const place = (id, name, more) => ({ id, name, area: "A", query: name, status: "want", ...more });
+const addPlaces = (...rows) => (s) => ({ ...normalize(s), places: [...normalize(s).places, ...rows] });
+
+test("a place ticked on cdmx.kasion.dev while the list is imported here stays one row", async () => {
+  await save(addPlaces(place("old", "Park"))(makeBlank()));
+  const app = await open();
+  await save(addPlaces(place("site", "Museum", { status: "been", date: "2026-12-24", updatedAt: 2 }))(await load()));
+  app.update(addPlaces(place("app-1", "Museum"), place("app-2", "Zoo")));
+  await app.sync();
+  const { places } = await load();
+  assert.deepEqual(places.map((p) => p.name).sort(), ["Museum", "Park", "Zoo"]);
+  const museum = places.find((p) => p.name === "Museum");
+  assert.deepEqual([museum.id, museum.status, museum.date], ["site", "been", "2026-12-24"]);
+});
+
+test("the list imported on two devices at the same time is there once, with what was typed on both", async () => {
+  const [a, b] = [await open(), await open()];
+  a.update(addPlaces(place("a1", "Museum", { note: "closed on Monday" }), place("a2", "Zoo")));
+  b.update(addPlaces(place("b1", "Museum", { status: "been", date: "2026-12-24", note: "go early", cost: 90 }), place("b2", "Zoo")));
+  await a.sync();
+  await b.sync();
+  await a.sync(true);
+  const { places } = await load();
+  assert.deepEqual(places.map((p) => [p.id, p.status]).sort(), [["a1", "been"], ["a2", "want"]]);
+  const museum = places.find((p) => p.id === "a1");
+  assert.deepEqual([museum.cost, museum.note.split("\n").sort()], [90, ["closed on Monday", "go early"]]);
+  assert.deepEqual(ids(a.get().places), ["a1", "a2"]);
+});
+
+test("two places that were given the same name on purpose both stay", async () => {
+  await save(addPlaces(place("1", "Café"), place("2", "Café"))(makeBlank()));
+  const app = await open();
+  await save({ ...(await load()), logs: [{ id: "x", name: "x" }] });
+  app.update(addPlaces(place("3", "Zoo")));
+  await app.sync();
+  assert.deepEqual(ids((await load()).places), ["1", "2", "3"]);
+});
+
 test("money_state stays read-only here", async () => {
   assert.equal((await w.fetch("/api/kv/money_state", { method: "PUT", headers, body: "{}" })).status, 405);
 });

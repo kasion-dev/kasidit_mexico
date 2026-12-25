@@ -7,7 +7,7 @@
 import { merge3 } from "./sync.js";
 
 export const KV_KEY = "mexico_state";
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.1.1";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD local
@@ -115,7 +115,40 @@ export function normalize(raw) {
 
 /** Merge two copies of the state that both started from `base` (see lib/sync.js). */
 export function mergeMexico(base, local, remote) {
-  return merge3(normalize(base), normalize(local), normalize(remote));
+  const [b, l, r] = [normalize(base), normalize(local), normalize(remote)];
+  const merged = merge3(b, l, r);
+  return { ...merged, places: joinPlaces(merged.places, l.places, r.places) };
+}
+
+/**
+ * The list import here and a first tick on cdmx.kasion.dev can add the same
+ * place at the same moment, each with an id of its own. Such a pair becomes one
+ * row. Rows with equal names that one copy already had together stay as they are.
+ */
+function joinPlaces(places, local, remote) {
+  const ids = (rows) => new Set(rows.map((p) => p.id));
+  const [inLocal, inRemote] = [ids(local), ids(remote)];
+  const onlyLocal = places.filter((p) => !inRemote.has(p.id));
+  const onlyRemote = places.filter((p) => !inLocal.has(p.id));
+  const joined = new Map(); // id of the remote row -> the joined row
+  const gone = new Set();
+  for (const mine of onlyLocal) {
+    const theirs = onlyRemote.find((p) => p.name === mine.name && !joined.has(p.id));
+    if (!theirs) continue;
+    joined.set(theirs.id, joinPlace(mine, theirs));
+    gone.add(mine.id);
+  }
+  return places.filter((p) => !gone.has(p.id)).map((p) => joined.get(p.id) || p);
+}
+
+/** Keeps the id the server knows, and nothing typed on either side is lost. */
+function joinPlace(mine, theirs) {
+  const [first, second] = theirs.status === "been" ? [theirs, mine] : [mine, theirs];
+  const filled = Object.entries(first).filter(([, v]) => v != null && v !== "");
+  const row = { ...second, ...Object.fromEntries(filled), id: theirs.id };
+  const notes = [...new Set([first.note, second.note].filter(Boolean))];
+  if (notes.length) row.note = notes.join("\n");
+  return row;
 }
 
 // Generic list helpers: state[list] is an array of objects with `id`.
