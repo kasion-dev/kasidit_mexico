@@ -3,24 +3,53 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "./ui";
 
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
+
 /**
  * Bottom sheet on phones, centred dialog from `sm` up. Closes on Esc, on a
- * tap outside, or with the × button. Locks page scroll while open.
+ * tap outside, or with the × button. Locks page scroll while open. The keyboard
+ * focus moves in, stays in, and goes back to where it was.
  */
 export default function Sheet({ open, onClose, title, children, footer }) {
   const panel = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // Read while rendering: a field with autoFocus takes the focus before the effect runs.
+  const opener = useRef(null);
+  if (!open) opener.current = null;
+  else if (!opener.current) opener.current = document.activeElement;
 
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const box = panel.current;
+    const back = opener.current;
+    if (!box.contains(document.activeElement)) box.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab") return;
+      const stops = [...box.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length);
+      const at = stops.indexOf(document.activeElement);
+      const next = stops.at(e.shiftKey ? Math.max(at, 0) - 1 : (at + 1) % stops.length);
+      if (e.shiftKey ? at <= 0 : at === stops.length - 1) {
+        e.preventDefault();
+        next.focus();
+      } else {
+        // The browser moves the focus. Safari passes over buttons and can end up outside.
+        setTimeout(() => box.isConnected && !box.contains(document.activeElement) && next.focus());
+      }
+    };
+    const onFocus = (e) => !box.contains(e.target) && box.focus();
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
       document.body.style.overflow = prev;
+      if (back?.isConnected) back.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -29,7 +58,8 @@ export default function Sheet({ open, onClose, title, children, footer }) {
       <div className="sheet-fade absolute inset-0 bg-black/65 backdrop-blur-[2px]" onClick={onClose} />
       <div
         ref={panel}
-        className="sheet-up relative flex max-h-[92vh] w-full max-w-md flex-col rounded-t-3xl border border-line-strong bg-card shadow-2xl sm:rounded-2xl"
+        tabIndex={-1}
+        className="sheet-up outline-none relative flex max-h-[92vh] w-full max-w-md flex-col rounded-t-3xl border border-line-strong bg-card shadow-2xl sm:rounded-2xl"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3">

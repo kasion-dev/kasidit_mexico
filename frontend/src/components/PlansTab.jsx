@@ -115,7 +115,7 @@ export default function PlansTab({ mx }) {
                   const overdue = open && past;
                   const links = parseLinks(p.links);
                   return (
-                    <Card key={p.id} className={cn("p-3", !open && "opacity-60", overdue && "border-bad/40")}>
+                    <Card key={p.id} className={cn("p-3", !open && "opacity-90", overdue && "border-bad/40")}>
                       <div className="flex items-start gap-3">
                         <button
                           type="button"

@@ -123,57 +123,53 @@ export default function HomeTab({ mx, money }) {
           {homes.map((h) => {
             const due = h.status === "past" ? null : nextDueDate(h.rentDay);
             return (
-              <button
-                key={h.id}
-                type="button"
-                onClick={() => setEdit({ list: "homes", value: h })}
-                className="rounded-xl border border-line bg-inner p-3 text-left transition hover:border-line-strong"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold">{h.name || "ที่พัก"}</div>
-                    <div className="mt-0.5 whitespace-pre-line text-xs text-dim">{h.address}</div>
+              <div key={h.id} className="rounded-xl border border-line bg-inner p-3 transition hover:border-line-strong">
+                <button type="button" onClick={() => setEdit({ list: "homes", value: h })} className="block w-full text-left">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold">{h.name || "ที่พัก"}</div>
+                      <div className="mt-0.5 whitespace-pre-line text-xs text-dim">{h.address}</div>
+                    </div>
+                    <Chip tone={h.status === "current" ? "good" : h.status === "next" ? "accent" : "dim"}>{homeLabel[h.status] || "–"}</Chip>
                   </div>
-                  <Chip tone={h.status === "current" ? "good" : h.status === "next" ? "accent" : "dim"}>{homeLabel[h.status] || "–"}</Chip>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
-                  {h.rent ? (
-                    <span>
-                      ค่าเช่า <b className="num text-ink">{fmtMoney(h.rent, h.cur)}</b>
-                      {h.rentDay ? ` · ทุกวันที่ ${h.rentDay}` : ""}
-                    </span>
-                  ) : null}
-                  {due && h.status !== "past" ? (
-                    <span>
-                      งวดถัดไป {dateLabel(due)} ({relDays(daysUntil(due))})
-                    </span>
-                  ) : null}
-                  {h.moveIn ? <span>ย้ายเข้า {dateLabel(h.moveIn)}</span> : null}
-                  {h.leaseStart || h.leaseEnd ? (
-                    <span>
-                      สัญญา {dateLabel(h.leaseStart)} – {dateLabel(h.leaseEnd)}
-                    </span>
-                  ) : null}
-                </div>
-                {h.included || h.tenantPays ? (
-                  <div className="mt-2 grid gap-1 text-xs">
-                    {h.included ? <div className="text-good">เจ้าของจ่าย: {h.included}</div> : null}
-                    {h.tenantPays ? <div className="text-warn">เราจ่าย: {h.tenantPays}</div> : null}
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
+                    {h.rent ? (
+                      <span>
+                        ค่าเช่า <b className="num text-ink">{fmtMoney(h.rent, h.cur)}</b>
+                        {h.rentDay ? ` · ทุกวันที่ ${h.rentDay}` : ""}
+                      </span>
+                    ) : null}
+                    {due && h.status !== "past" ? (
+                      <span>
+                        งวดถัดไป {dateLabel(due)} ({relDays(daysUntil(due))})
+                      </span>
+                    ) : null}
+                    {h.moveIn ? <span>ย้ายเข้า {dateLabel(h.moveIn)}</span> : null}
+                    {h.leaseStart || h.leaseEnd ? (
+                      <span>
+                        สัญญา {dateLabel(h.leaseStart)} – {dateLabel(h.leaseEnd)}
+                      </span>
+                    ) : null}
                   </div>
-                ) : null}
+                  {h.included || h.tenantPays ? (
+                    <div className="mt-2 grid gap-1 text-xs">
+                      {h.included ? <div className="text-good">เจ้าของจ่าย: {h.included}</div> : null}
+                      {h.tenantPays ? <div className="text-warn">เราจ่าย: {h.tenantPays}</div> : null}
+                    </div>
+                  ) : null}
+                </button>
                 {h.note ? <LinkText text={h.note} className="mt-2 block whitespace-pre-line text-xs text-faint" /> : null}
                 {h.address ? (
                   <a
                     href={mapsUrl(h.address)}
                     target="_blank"
                     rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent"
+                    className="mt-1 inline-flex items-center gap-1 py-1 text-xs font-semibold text-accent"
                   >
                     <MapPin className="h-3.5 w-3.5" /> แผนที่
                   </a>
                 ) : null}
-              </button>
+              </div>
             );
           })}
         </div>

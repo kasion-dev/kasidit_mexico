@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ExternalLink, Minus, Plus, Search } from "lucide-react";
 import FormSheet from "./FormSheet";
 import { useEditRoute, useQueryState } from "../lib/route";
-import { Button, Card, Chip, Empty, Field, Segmented, Stat } from "./ui";
+import { Button, Card, Chip, Empty, Field, Segmented, Stat, hrefFor } from "./ui";
 import { ITEM_CATS, ITEM_STATUS, ROOMS, num, qtyOf, toMXN, today } from "../lib/model";
 import { dateLabel, fmtMoney } from "../lib/format";
 
@@ -126,7 +126,7 @@ export default function ItemsTab({ mx, money }) {
                   </div>
                 </button>
                 {i.url ? (
-                  <a href={i.url} target="_blank" rel="noreferrer" className="grid h-8 w-8 place-items-center rounded-md text-dim hover:text-ink" aria-label="เปิดลิงก์สินค้า">
+                  <a href={hrefFor(i.url)} target="_blank" rel="noreferrer" className="grid h-8 w-8 place-items-center rounded-md text-dim hover:text-ink" aria-label="เปิดลิงก์สินค้า">
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 ) : null}

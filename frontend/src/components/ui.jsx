@@ -3,7 +3,8 @@ import { cn } from "../lib/utils";
 
 export function Card({ className, children, as: Tag = "section", ...rest }) {
   return (
-    <Tag className={cn("rounded-2xl border border-line bg-card p-4", className)} {...rest}>
+    // min-w-0: in a grid, a long name must not make the page wider than the phone
+    <Tag className={cn("min-w-0 rounded-2xl border border-line bg-card p-4", className)} {...rest}>
       {children}
     </Tag>
   );
@@ -160,7 +161,7 @@ export function Stat({ label, value, hint, tone }) {
 const LINK_RE =
   /(https?:\/\/[^\s<]+)|(\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b)|(\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|mx|dev|net|org|io|app|ai|co)(?:\.[a-z]{2})?\/[^\s<]*)/gi;
 
-function hrefFor(raw) {
+export function hrefFor(raw) {
   if (/^https?:\/\//i.test(raw)) return raw;
   if (raw.includes("@") && !raw.includes("/")) return "mailto:" + raw;
   return "https://" + raw;

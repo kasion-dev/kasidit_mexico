@@ -404,7 +404,7 @@ export default function FinanceTab({ mx, money }) {
 
       {/* 12-month table */}
       <Card className="p-0">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="ตารางสรุปรายเดือน เลื่อนซ้ายขวาได้">
           <table className="num w-full text-xs">
             <thead className="text-dim">
               <tr className="border-b border-line">
