@@ -38,7 +38,8 @@ export default function Sheet({ open, onClose, title, children, footer }) {
         setTimeout(() => box.isConnected && !box.contains(document.activeElement) && next.focus());
       }
     };
-    const onFocus = (e) => !box.contains(e.target) && box.focus();
+    // Another open sheet may have it: two that pull at the focus would never end.
+    const onFocus = (e) => !e.target.closest?.("[role=dialog]") && box.focus();
     document.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
     const prev = document.body.style.overflow;

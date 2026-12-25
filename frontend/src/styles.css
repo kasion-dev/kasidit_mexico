@@ -63,6 +63,12 @@ h3 {
   margin: 0;
 }
 
+/* Buttons read as large as the text around them; the text-xs in their classes is
+   too small for a thumb-sized button. Colours and weights do come from there. */
+button {
+  font-size: inherit;
+}
+
 input[type="number"] {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;

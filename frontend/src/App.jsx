@@ -126,12 +126,12 @@ function Shell({ user }) {
               type="button"
               onClick={() => goTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
-              className={cn("flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap text-[10px] font-medium tracking-tight transition", tab === t.id ? "text-ink" : "text-dim")}
+              className={cn("flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-medium transition", tab === t.id ? "text-ink" : "text-dim")}
             >
               <span className={cn("grid h-7 w-11 place-items-center rounded-full transition", tab === t.id && "bg-accent/15 text-accent")}>
                 <t.icon className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
-              {t.label}
+              <span className="text-xs tracking-tight">{t.label}</span>
             </button>
           ))}
         </div>

@@ -110,16 +110,36 @@ test("long names do not make a phone page wider than the screen", async () => {
   assert.equal(await page.getByLabel("เปิดลิงก์สินค้า").getAttribute("href"), "https://example.com/thing");
 });
 
-test("a primary button has dark text; a tap on the word 'rating' gives no star", async () => {
+test("a primary button has dark text of normal size; a tap on the word 'rating' gives no star", async () => {
   await app.store("mexico_state", state);
   await open("/places?filter=been");
   const add = page.getByRole("button", { name: "เพิ่มที่" });
   assert.equal(await add.evaluate((el) => getComputedStyle(el).color), "rgb(11, 14, 20)");
+  assert.equal(await add.evaluate((el) => getComputedStyle(el).fontSize), "15px"); // small text is hard to read on a phone
   await add.click();
   await page.getByText("ให้คะแนน").click();
   assert.doesNotMatch(await page.getByLabel("1 ดาว").getAttribute("class"), /text-warn/);
   await page.getByLabel("4 ดาว").click();
   assert.match(await page.getByLabel("1 ดาว").getAttribute("class"), /text-warn/);
+});
+
+test("two quick taps on cancel close the sheet and stay on the tab; two sheets at once do no harm", async () => {
+  await app.store("mexico_state", state);
+  await open("/log");
+  await page.locator("nav:visible").getByRole("button", { name: "ที่เที่ยว" }).click();
+  await page.getByRole("button", { name: "เพิ่มที่" }).click();
+  await page.getByRole("button", { name: "ยกเลิก" }).evaluate((el) => {
+    el.click();
+    el.click();
+  });
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.waitForTimeout(300);
+  assert.equal(new URL(page.url()).pathname, "/places");
+  await page.getByRole("button", { name: "เพิ่มที่" }).click();
+  await page.getByRole("button", { name: "ยกเลิก" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.goto(app.url + "/log?edit=new&sheet=account");
+  await page.getByRole("dialog").nth(1).getByRole("button").first().focus(); // page.errors is checked after every test
 });
 
 test("a sheet takes the keyboard focus, keeps it and gives it back", async () => {

@@ -7,7 +7,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const listeners = new Set();
 const emit = () => listeners.forEach((f) => f());
-if (typeof window !== "undefined") window.addEventListener("popstate", emit);
+let goingBack = false;
+if (typeof window !== "undefined")
+  window.addEventListener("popstate", () => {
+    goingBack = false;
+    emit();
+  });
 
 export function navigate(url, { replace = false } = {}) {
   if (url === location.pathname + location.search) return;
@@ -52,8 +57,11 @@ export function useQueryState(key, def = "", { push = false } = {}) {
 
 /** Close something opened with push: go Back when we opened it, else drop the param. */
 export function closeParam(key) {
-  if (history.state && history.state.kmx && new URLSearchParams(location.search).has(key)) history.back();
-  else navigate(withParam(key, null), { replace: true });
+  if (history.state && history.state.kmx && new URLSearchParams(location.search).has(key)) {
+    // The address changes a moment later: a second tap must not go back twice.
+    if (!goingBack) history.back();
+    goingBack = true;
+  } else navigate(withParam(key, null), { replace: true });
 }
 
 /**
