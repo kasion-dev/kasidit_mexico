@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import FormSheet from "./FormSheet";
 import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, Field, Segmented, Stat } from "./ui";
-import { PLACE_AREAS, mapsUrl, num, today, uid } from "../lib/model";
+import { PLACE_AREAS, byAreaAndName, mapsUrl, num, today, uid } from "../lib/model";
 import { CDMX_PLACES } from "../data/places";
 import { dateLabel, fmtMoney } from "../lib/format";
 
@@ -46,7 +46,7 @@ export default function PlacesTab({ mx }) {
     const base = filter === "been" ? been : filter === "want" ? want : state.places;
     const list = q ? base.filter((p) => `${p.name} ${p.note}`.toLowerCase().includes(q.toLowerCase())) : base;
     return [...list].sort((a, b) =>
-      filter === "been" ? (b.date || "").localeCompare(a.date || "") : (a.area || "X").localeCompare(b.area || "X") || a.name.localeCompare(b.name)
+      filter === "been" ? (b.date || "").localeCompare(a.date || "") : byAreaAndName(a, b)
     );
   }, [state.places, filter, q, been, want]);
 

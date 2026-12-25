@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { KV_KEY, daysUntil, makeBlank, mergeMexico, nextDueDate, normalize, qtyOf, removeRow, today, upsert } from "../frontend/src/lib/model.js";
+import { KV_KEY, byAreaAndName, daysUntil, makeBlank, mergeMexico, nextDueDate, normalize, qtyOf, removeRow, today, upsert } from "../frontend/src/lib/model.js";
 import { createSync } from "../frontend/src/lib/sync.js";
 import { startWorker } from "./worker.mjs";
 
@@ -104,6 +104,22 @@ test("two places that were given the same name on purpose both stay", async () =
   app.update(addPlaces(place("3", "Zoo")));
   await app.sync();
   assert.deepEqual(ids((await load()).places), ["1", "2", "3"]);
+});
+
+test("two visits to places of the same name, and places without a name, are never made one", async () => {
+  const [a, b] = [await open(), await open()];
+  a.update(addPlaces(place("a1", "Café", { status: "been", date: "2026-12-20", cost: 90 }), place("a2", undefined, { note: "x" })));
+  b.update(addPlaces(place("b1", "Café", { status: "been", date: "2026-12-24", cost: 50 }), place("b2", undefined, { note: "y" })));
+  await a.sync();
+  await b.sync();
+  const { places } = await load();
+  assert.deepEqual(ids(places), ["a1", "a2", "b1", "b2"]);
+  assert.deepEqual(places.map((p) => p.cost).filter(Boolean).sort(), [50, 90]);
+});
+
+test("the places list can be sorted when places have no name", () => {
+  const rows = [place("1", "Zoo"), place("2"), place("3"), place("4", "Museum")];
+  assert.deepEqual(rows.sort(byAreaAndName).map((p) => p.id), ["2", "3", "4", "1"]);
 });
 
 test("money_state stays read-only here", async () => {
