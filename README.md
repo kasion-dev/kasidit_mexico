@@ -18,7 +18,7 @@ npm run dev                      # Worker and API on http://localhost:8787
 (cd frontend && npm run dev)     # in a second terminal: Vite on http://localhost:5173, sends /api to 8787
 ```
 
-`npm test` checks the money figures and two devices saving at once, with invented data in a local database.
+`npm test` checks the money figures, the sign-in messages and two devices saving at once, with invented data in a local database.
 
 Guest mode works without sign-in. Local data stays in the browser, because `OWNER_EMAILS` is not set locally.
 
@@ -43,7 +43,7 @@ npm run deploy
 - This Worker writes only the `mexico_state` key. `money_state` is read-only here.
 - `cdmx_trip_planner` (cdmx.kasion.dev) writes the same `mexico_state` record: visited places and `settings.trip`. Keep those shapes in step.
 - Several devices can be open at once: each save names the server version it started from (`x-base-rev`), and the app merges when another save came first (`frontend/src/lib/sync.js`). `cdmx_trip_planner` does the same and puts its edits on top of the newer record. A save without that header still replaces the whole record.
-- `frontend/src/money/` is a hand copy of the model in `kasidit-money`. Change the original first, then copy it here, or the two apps will show different totals. Keep the import line in `model.js`: its path differs. `frontend/src/lib/sync.js`, `frontend/src/hooks/useSyncedState.js` and `test/money-cases.json` are copies too; `npm test` compares them when both projects are side by side.
+- `frontend/src/money/` is a hand copy of the model in `kasidit-money`. Change the original first, then copy it here, or the two apps will show different totals. Keep the import line in `model.js`: its path differs. `frontend/src/lib/sync.js`, `frontend/src/lib/signInError.js`, `frontend/src/hooks/useSyncedState.js`, `test/signin.test.mjs` and `test/money-cases.json` are copies too; `npm test` compares them when both projects are side by side.
 - The same place added here and on cdmx.kasion.dev at the same moment becomes one row (`joinPlaces` in `frontend/src/lib/model.js`), unless both rows say different things, such as another date or cost.
 - Every account starts blank. Never put personal data in the code: this repository is public.
 - A new hostname must be added to the authorized domains in Firebase Authentication, or sign-in fails.

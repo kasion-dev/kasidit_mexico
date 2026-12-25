@@ -7,7 +7,7 @@
 import { merge3, same } from "./sync.js";
 
 export const KV_KEY = "mexico_state";
-export const APP_VERSION = "1.1.1";
+export const APP_VERSION = "1.1.2";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD local

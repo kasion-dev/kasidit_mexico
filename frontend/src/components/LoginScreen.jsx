@@ -1,16 +1,28 @@
+import { useEffect, useRef } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../hooks/useAuth";
+import { signInError } from "../lib/signInError";
 import { Button } from "./ui";
 
 export default function LoginScreen() {
   const { signInWithGoogle, enterGuest, firebaseConfigured } = useAuth();
 
+  // The failure can arrive after the person went on without signing in.
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
   async function handleLogin() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      toast.error("เข้าสู่ระบบไม่สำเร็จ: " + (err?.code || err?.message || "unknown error"));
+      const problem = open.current && signInError(err);
+      if (problem) toast[problem.type](problem.text);
     }
   }
 

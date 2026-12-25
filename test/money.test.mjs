@@ -30,6 +30,8 @@ test("the copied files equal the originals in kasidit-money", { skip: !existsSyn
     ["../frontend/src/money/model.js", "frontend/src/lib/model.js"],
     ["../frontend/src/money/constants.js", "frontend/src/data/constants.js"],
     ["../frontend/src/lib/sync.js", "frontend/src/lib/sync.js"],
+    ["../frontend/src/lib/signInError.js", "frontend/src/lib/signInError.js"],
+    ["./signin.test.mjs", "test/signin.test.mjs"],
     ["../frontend/src/hooks/useSyncedState.js", "frontend/src/hooks/useSyncedState.js"],
     ["./money-cases.json", "test/money-cases.json"],
   ]) {
