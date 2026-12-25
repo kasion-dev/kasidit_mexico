@@ -1,19 +1,14 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { onIdTokenChanged, signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider, firebaseConfigured } from "../lib/firebase";
+import { lastUser, onUserKnown } from "../lib/signedIn";
 
 const AuthContext = createContext(null);
 
-let cachedIdToken = null;
-
-export function getCachedIdToken() {
-  return cachedIdToken;
-}
-
 export async function getFreshIdToken() {
-  if (!auth?.currentUser) return null;
-  cachedIdToken = await auth.currentUser.getIdToken();
-  return cachedIdToken;
+  if (!auth) return null;
+  await auth.authStateReady();
+  return auth.currentUser ? auth.currentUser.getIdToken() : null;
 }
 
 const GUEST_FLAG = "kmx_guest";
@@ -23,7 +18,7 @@ const GUEST_FLAG = "kmx_guest";
 const GUEST_USER = { uid: "guest", email: "ไม่ได้ล็อกอิน", photoURL: null, isGuest: true };
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => (firebaseConfigured ? lastUser(localStorage) : null));
   const [guest, setGuest] = useState(() => {
     try {
       return localStorage.getItem(GUEST_FLAG) === "1";
@@ -31,20 +26,14 @@ export function AuthProvider({ children }) {
       return false;
     }
   });
-  const [loading, setLoading] = useState(firebaseConfigured);
+  const [loading, setLoading] = useState(firebaseConfigured && !user);
 
   useEffect(() => {
     if (!firebaseConfigured) {
       setLoading(false);
       return;
     }
-    const unsub = onIdTokenChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      cachedIdToken = nextUser ? await nextUser.getIdToken() : null;
-      if (nextUser) leaveGuest();
-      setLoading(false);
-    });
-    return unsub;
+    return onIdTokenChanged(auth, (nextUser) => onUserKnown(nextUser, { setUser, leaveGuest, setLoading, storage: localStorage }));
   }, []);
 
   function enterGuest() {

@@ -183,12 +183,13 @@ export function createSync({ url, storageKey, initial, merge = merge3, getToken,
   }
 
   async function exchange(pull) {
+    status("syncing");
     const token = await getToken();
     if (!token) {
+      status("idle");
       if (!disposed) onReady?.(); // guest: this device is the only copy
       return;
     }
-    status("syncing");
     const headers = { Authorization: "Bearer " + token };
     for (let i = 0; i < 6; i++) {
       if (pull || base.rev === undefined) {

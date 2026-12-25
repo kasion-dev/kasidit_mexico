@@ -52,7 +52,11 @@ export function useMoneyLink(userId, ym) {
     // Money may have been edited in the other app in the meantime.
     const onView = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onView);
-    return () => document.removeEventListener("visibilitychange", onView);
+    window.addEventListener("online", onView);
+    return () => {
+      document.removeEventListener("visibilitychange", onView);
+      window.removeEventListener("online", onView);
+    };
   }, [load]);
 
   const summary = useMemo(() => {
