@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import Sheet from "./Sheet";
 import { Button, Chip, NumField } from "./ui";
 import { useAuth } from "../hooks/useAuth";
-import { normalize, today } from "../lib/model";
+import { isBackup, normalize, today } from "../lib/model";
 import { dateLabel } from "../lib/format";
 
 const SYNC_TEXT = {
@@ -58,14 +58,16 @@ export default function AccountSheet({ open, onClose, mx, money }) {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
+    let data;
     try {
-      const data = JSON.parse(await f.text());
-      if (!window.confirm("แทนที่ข้อมูลทั้งหมดด้วยไฟล์นี้? (ข้อมูลเดิมจะหาย ให้ export เก็บไว้ก่อน)")) return;
-      mx.setState(() => normalize(data));
-      toast.success("นำเข้าแล้ว");
+      data = JSON.parse(await f.text());
     } catch {
-      toast.error("ไฟล์ไม่ถูกต้อง");
+      return toast.error("ไฟล์ไม่ใช่ JSON ที่ถูกต้อง · ข้อมูลเดิมยังอยู่ครบ");
     }
+    if (!isBackup(data)) return toast.error("ไฟล์นี้ไม่ใช่ไฟล์สำรองของ Kasidit Mexico · ข้อมูลเดิมยังอยู่ครบ");
+    if (!window.confirm("แทนที่ข้อมูลทั้งหมดด้วยไฟล์นี้? (ข้อมูลเดิมจะหาย ให้ export เก็บไว้ก่อน)")) return;
+    mx.setState(() => normalize(data));
+    toast.success("นำเข้าแล้ว");
   }
 
   return (

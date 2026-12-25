@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import Sheet from "./Sheet";
 import { Button, Field, NumField, Select, TextArea } from "./ui";
@@ -10,15 +10,21 @@ import { cn } from "../lib/utils";
  */
 export default function FormSheet({ open, onClose, title, fields, value, onSave, onDelete, saveLabel = "บันทึก" }) {
   const [draft, setDraft] = useState(value || {});
+  const sent = useRef(false); // the sheet closes a moment after saving: a second press must not save twice
 
   useEffect(() => {
     if (open) setDraft(value || {});
   }, [open, value]);
+  useEffect(() => {
+    sent.current = false;
+  }, [open]);
 
   const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
 
   function submit(e) {
     e?.preventDefault();
+    if (sent.current) return;
+    sent.current = true;
     onSave(draft);
     onClose();
   }
@@ -58,12 +64,20 @@ export default function FormSheet({ open, onClose, title, fields, value, onSave,
       <form onSubmit={submit} className="grid grid-cols-2 gap-3">
         {fields
           .filter((f) => !f.show || f.show(draft))
-          .map((f) => (
-            <label key={f.key} className={cn("flex flex-col gap-1.5", f.half ? "col-span-1" : "col-span-2")}>
-              <span className="text-xs font-medium text-dim">{f.label}</span>
-              <Input f={f} value={draft[f.key]} onChange={(v) => set(f.key, v)} />
-            </label>
-          ))}
+          .map((f) => {
+            // Stars are buttons: inside a <label>, a tap on the text would press the first one.
+            const Tag = f.type === "rating" ? "div" : "label";
+            return (
+              <Tag
+                key={f.key}
+                className={cn("flex min-w-0 flex-col gap-1.5", f.half ? "col-span-1" : "col-span-2")}
+                {...(f.type === "rating" ? { role: "group", "aria-label": f.label } : null)}
+              >
+                <span className="text-xs font-medium text-dim">{f.label}</span>
+                <Input f={f} value={draft[f.key]} onChange={(v) => set(f.key, v)} />
+              </Tag>
+            );
+          })}
         <button type="submit" className="hidden" />
       </form>
     </Sheet>

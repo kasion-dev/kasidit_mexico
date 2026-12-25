@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { KV_KEY, byAreaAndName, daysUntil, makeBlank, mergeMexico, nextDueDate, normalize, qtyOf, removeRow, today, upsert } from "../frontend/src/lib/model.js";
+import { KV_KEY, byAreaAndName, daysUntil, isBackup, logsInMonth, makeBlank, mergeMexico, nextCharge, nextDueDate, normalize, qtyOf, rateFor, removeRow, today, upsert } from "../frontend/src/lib/model.js";
 import { createSync } from "../frontend/src/lib/sync.js";
+import { applyLiveRate, makeBlank as blankMoney, updateMonth } from "../frontend/src/money/model.js";
 import { startWorker } from "./worker.mjs";
 
 const PATH = "/api/kv/" + KV_KEY;
@@ -142,5 +143,37 @@ test("a due day after the end of the month falls on its last day", (t) => {
     assert.equal(today(), now.slice(0, 10));
     assert.ok(daysUntil(want) >= 0);
     t.mock.timers.reset();
+  }
+});
+
+test("a yearly service is charged once a year, a one-time or free one not again", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-25T12:00:00") });
+  const next = (s) => nextCharge({ dueDay: 28, start: "2026-06-28", ...s });
+  assert.deepEqual(["month", undefined, "year", "once", "free"].map((cycle) => next({ cycle })), ["2026-12-28", "2026-12-28", "2027-06-28", null, null]);
+  assert.equal(next({ cycle: "year", start: "2025-12-28" }), "2026-12-28");
+  assert.equal(next({ cycle: "year", start: "2028-02-10", dueDay: 31 }), "2028-02-29");
+  assert.deepEqual([next({ cycle: "year", start: "" }), next({ dueDay: "" })], [null, null]);
+});
+
+test("a log entry without a date is shown and counted in the current month", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-25T12:00:00") });
+  const logs = [{ id: "none", date: "" }, { id: "missing" }, { id: "dec", date: "2026-12-01" }, { id: "nov", date: "2026-11-30" }];
+  assert.deepEqual(ids(logsInMonth(logs, "2026-12")), ["dec", "missing", "none"]);
+  assert.deepEqual(ids(logsInMonth(logs, "2026-11")), ["nov"]);
+});
+
+test("a past month is converted at its own rate", () => {
+  let money = updateMonth(blankMoney(), "2026-09", (m) => ({ ...m, rate: 0.5 }));
+  money = applyLiveRate(money, { rate: 0.6, day: "2026-12-01", source: "ecb" }, "2026-12");
+  assert.deepEqual(["2026-09", "2026-11", "2026-12", "2020-01"].map((ym) => rateFor(money, ym, 0.4)), [0.5, 0.5, 0.6, 0.5]);
+  assert.equal(rateFor(null, "2026-12", 0.4), 0.4);
+});
+
+test("only an export of this app can be imported", () => {
+  const own = add("logs", "a")(makeBlank());
+  assert.equal(isBackup(JSON.parse(JSON.stringify(own))), true);
+  assert.equal(isBackup({ homes: [{ id: "h" }] }), true); // from before a list was added
+  for (const other of [null, [], {}, "x", JSON.parse(JSON.stringify(blankMoney())), { ...own, months: {} }, { ...own, logs: {} }, { ...own, items: [null] }, { settings: { rate: 1 } }]) {
+    assert.equal(isBackup(other), false, JSON.stringify(other));
   }
 });

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { CalendarClock, ExternalLink, Home } from "lucide-react";
 import { Card, Chip, Empty, SectionTitle, Stat } from "./ui";
-import { daysUntil, logsInMonth, nextDueDate, num, qtyOf, serviceMonthly, sumBy, toMXN, today } from "../lib/model";
+import { daysUntil, logsInMonth, nextCharge, nextDueDate, num, qtyOf, serviceMonthly, sumBy, toMXN, today } from "../lib/model";
 import { dateLabel, fmtMoney, relDays, ymLabel } from "../lib/format";
 
 const STATUS_TONE = { good: "var(--color-good)", warn: "var(--color-warn)", bad: "var(--color-bad)" };
@@ -50,7 +50,8 @@ export default function OverviewTab({ mx, money, goTab, ym }) {
       const name = s.provider || s.name;
       if (s.start) ev.push({ date: s.start, text: `เริ่ม ${name}`, tab: "home" });
       if (s.end) ev.push({ date: s.end, text: `หมด ${name}`, tab: "home" });
-      if (s.dueDay && s.cycle !== "free") ev.push({ date: nextDueDate(s.dueDay), text: `ตัดเงิน ${name} ${fmtMoney(s.cost, s.cur)}`, tab: "home" });
+      const charge = nextCharge(s);
+      if (charge) ev.push({ date: charge, text: `ตัดเงิน ${name} ${fmtMoney(s.cost, s.cur)}`, tab: "home" });
     }
     for (const p of state.plans) {
       if (p.date && p.status !== "done" && p.status !== "skip") ev.push({ date: p.date, text: (p.time ? p.time + " · " : "") + p.title, tab: "plans" });

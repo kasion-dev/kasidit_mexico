@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import FormSheet from "./FormSheet";
 import { useEditRoute, useQueryState } from "../lib/route";
 import { Button, Card, Chip, Empty, SectionTitle, Segmented, Stat } from "./ui";
-import { LOG_CATS, TRAVEL_MODES, logsInMonth, sumBy, toMXN, today } from "../lib/model";
-import { ymAdd } from "../money/model";
+import { LOG_CATS, TRAVEL_MODES, logsInMonth, rateFor, sumBy, toMXN, today } from "../lib/model";
+import { isYm, ymAdd } from "../money/model";
 import { dateLabel, fmtMoney, ymLabel } from "../lib/format";
 
 export const LOG_FIELDS = [
@@ -28,8 +28,9 @@ const CAT_EMOJI = { กิน: "🌮", เดินทาง: "🚶", ของ�
 
 export default function LogTab({ mx, money }) {
   const { state, save, remove } = mx;
-  const rate = money.summary?.rate || state.settings.rate;
-  const [ym, setYm] = useQueryState("month", today().slice(0, 7));
+  const [month, setYm] = useQueryState("month", today().slice(0, 7));
+  const ym = isYm(month) ? month : today().slice(0, 7);
+  const rate = rateFor(money.state, ym, state.settings.rate);
   const [cat, setCat] = useQueryState("cat", "all");
   const er = useEditRoute((id) => state.logs.find((x) => x.id === id), (kind) => ({ cat: kind || "กิน", date: today(), cur: "MXN", mode: kind === "เดินทาง" ? "เดิน" : "" }));
   const edit = er.edit;
@@ -48,7 +49,7 @@ export default function LogTab({ mx, money }) {
 
   const byDay = useMemo(() => {
     const g = {};
-    for (const l of shown) (g[l.date || "–"] = g[l.date || "–"] || []).push(l);
+    for (const l of shown) (g[l.date || ""] = g[l.date || ""] || []).push(l);
     return Object.entries(g);
   }, [shown]);
 
@@ -115,7 +116,7 @@ export default function LogTab({ mx, money }) {
           {byDay.map(([day, list]) => (
             <div key={day}>
               <div className="mb-1 flex items-center justify-between text-xs text-dim">
-                <span>{dateLabel(day)}</span>
+                <span>{day ? dateLabel(day) : "ไม่มีวันที่"}</span>
                 <span className="num">{fmtMoney(list.reduce((s, l) => s + toMXN(l.amount, l.cur, rate), 0))}</span>
               </div>
               <div className="divide-y divide-line rounded-xl border border-line bg-inner">
@@ -145,7 +146,7 @@ export default function LogTab({ mx, money }) {
         title={edit?.id ? "แก้บันทึก" : `บันทึก ${catLabel[edit?.cat] || ""}`}
         fields={LOG_FIELDS}
         value={edit}
-        onSave={(v) => save("logs", v)}
+        onSave={(v) => save("logs", { ...v, date: v.date || today() })}
         onDelete={edit?.id ? (v) => remove("logs", v.id) : null}
       />
     </div>

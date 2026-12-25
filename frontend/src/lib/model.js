@@ -4,10 +4,11 @@
 // personal ships in the bundle.
 // ---------------------------------------------------------------------------
 
+import { clampYm, getMonth } from "../money/model.js";
 import { merge3, same } from "./sync.js";
 
 export const KV_KEY = "mexico_state";
-export const APP_VERSION = "1.1.2";
+export const APP_VERSION = "1.2.0";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD local
@@ -113,6 +114,19 @@ export function normalize(raw) {
   };
 }
 
+const LISTS = ["homes", "contacts", "services", "items", "logs", "places", "plans"];
+
+/**
+ * Is this parsed file an export of this app? An import replaces everything, so
+ * any other file (the export of Kasidit Money looks much the same) is refused.
+ */
+export function isBackup(data) {
+  const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  if (!isObj(data) || "months" in data) return false;
+  const own = LISTS.filter((k) => k in data);
+  return own.length > 0 && own.every((k) => Array.isArray(data[k]) && data[k].every(isObj)) && (data.settings === undefined || isObj(data.settings));
+}
+
 /** Merge two copies of the state that both started from `base` (see lib/sync.js). */
 export function mergeMexico(base, local, remote) {
   const [b, l, r] = [normalize(base), normalize(local), normalize(remote)];
@@ -191,8 +205,14 @@ export function serviceMonthly(s, rate) {
   return v;
 }
 
+/** An entry without a date counts for the current month, so that it can be found and corrected. */
 export function logsInMonth(logs, ym) {
-  return logs.filter((l) => (l.date || "").slice(0, 7) === ym);
+  return logs.filter((l) => (l.date || today()).slice(0, 7) === ym);
+}
+
+/** MXN per 1 THB in a month, from Money; `fallback` without Money. */
+export function rateFor(moneyState, ym, fallback) {
+  return moneyState ? getMonth(moneyState, clampYm(ym)).rate : fallback;
 }
 
 export function sumBy(rows, keyFn, valFn) {
@@ -246,4 +266,17 @@ export function nextDueDate(day) {
   const last = new Date(y, m + 1, 0).getDate();
   const dt = new Date(y, m, Math.min(d, last));
   return dt.toLocaleDateString("en-CA");
+}
+
+/** Next date money leaves for a service, or null: yearly in the month it started, once and free never. */
+export function nextCharge(s) {
+  if (s.cycle === "free" || s.cycle === "once" || !Number(s.dueDay)) return null;
+  if (s.cycle !== "year") return nextDueDate(s.dueDay);
+  if (!s.start) return null;
+  const [startYear, month] = s.start.split("-").map(Number);
+  for (let y = Math.max(startYear, Number(today().slice(0, 4))); ; y++) {
+    const day = Math.min(Number(s.dueDay), new Date(y, month, 0).getDate());
+    const date = `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (date >= today()) return date;
+  }
 }
