@@ -1,5 +1,5 @@
 // Bump on every deploy that ships a user-visible change (semver).
-export const APP_VERSION = "1.7.1";
+export const APP_VERSION = "1.8.0";
 
 export const KV_KEY = "money_state";
 

@@ -26,7 +26,10 @@ export function ymRange(from, count) {
   return Array.from({ length: count }, (_, i) => ymAdd(from, i));
 }
 
+export const isYm = (ym) => /^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
+
 export function clampYm(ym) {
+  if (!isYm(ym)) return START_MONTH;
   if (ymDiff(START_MONTH, ym) < 0) return START_MONTH;
   const last = ymAdd(START_MONTH, MAX_MONTHS - 1);
   if (ymDiff(ym, last) < 0) return last;
@@ -113,6 +116,7 @@ export function incomeTypeOf(item) {
 // month is derived: income / spend / rate copy forward from the nearest
 // earlier stored month; each debt's payment is min(regular monthly,
 // remaining balance) so payments stop by themselves once a debt is paid off;
+// a daily rate kept for the month (`settings.rates[ym]`) wins over the copied one;
 // recurring bonus rules are evaluated for the month. A stored month may
 // override individual debt payments (`debts[id]`) and bonus amounts
 // (`bonus[ruleId]`).
@@ -144,7 +148,8 @@ export function buildSchedule(state, untilYm) {
     const stored = state.months[ym];
     const base = stored || last || { income: [], spend: [], rate: state.settings.defaultRate };
 
-    const typed = Number(stored ? stored.rate : base.rate);
+    const daily = Number(state.settings.rates?.[ym]) || 0;
+    const typed = Number(stored ? stored.rate : daily || base.rate);
     const rate = typed > 0 ? typed : Number(state.settings.defaultRate) > 0 ? Number(state.settings.defaultRate) : DEFAULT_RATE;
     // Items flagged `once` belong to their own month only and are not copied forward.
     const income = stored ? stored.income : cloneItems(base.income).filter((it) => !it.once);
@@ -194,7 +199,7 @@ export function buildSchedule(state, untilYm) {
       income,
       spend,
       rate,
-      rateManual: Boolean((stored || last)?.rateManual),
+      rateManual: Boolean(stored ? stored.rateManual : !daily && last?.rateManual),
       debts,
       overrides: stored?.debts || {},
       bonus,
@@ -292,20 +297,29 @@ export function summarize(month, state) {
   };
 }
 
+/** `count` months from `fromYm`: rows [{ month, sum, MXN, THB }] and total { MXN, THB }. */
 export function yearSummary(state, fromYm, count) {
   const untilYm = ymAdd(fromYm, count - 1);
   const sched = buildSchedule(state, untilYm);
   const start = ymDiff(START_MONTH, fromYm);
   const rows = sched.slice(start).map((m) => ({ month: m, sum: summarize(m, state) }));
-  const total = rows.reduce(
-    (acc, r) => ({
-      income: acc.income + r.sum.income,
-      outflow: acc.outflow + r.sum.outflow,
-      remaining: acc.remaining + r.sum.remaining,
-      debtTHB: acc.debtTHB + r.sum.debtTHB,
-    }),
-    { income: 0, outflow: 0, remaining: 0, debtTHB: 0 }
-  );
+  // Every month is converted at its own rate and only then added, so that a
+  // total is the sum of the rows above it in either currency.
+  const total = {};
+  for (const cur of ["MXN", "THB"]) {
+    const t = { income: 0, outflow: 0, debt: 0, remaining: 0 };
+    for (const r of rows) {
+      const { rate, income, outflow, debtMXN, remaining } = r.sum;
+      const v = { income, outflow, debt: debtMXN, remaining };
+      r[cur] = {};
+      for (const k of Object.keys(t)) {
+        r[cur][k] = convert(v[k], "MXN", cur, rate);
+        t[k] += r[cur][k];
+      }
+      r[cur].soFar = t.remaining;
+    }
+    total[cur] = t;
+  }
   return { rows, total };
 }
 
@@ -379,9 +393,11 @@ export function updateMonth(state, ym, fn) {
 
 export function resetMonth(state, ym) {
   if (ym === START_MONTH) return state;
-  const months = { ...state.months };
-  delete months[ym];
-  return { ...state, months };
+  const { [ym]: gone, ...months } = state.months;
+  // The daily rate is not an edit: the month keeps it.
+  const { rates, autoRate } = state.settings;
+  if (!gone || autoRate === false || gone.rateManual || rates?.[ym] || !(gone.rate > 0)) return { ...state, months };
+  return { ...state, months, settings: { ...state.settings, rates: { ...rates, [ym]: gone.rate } } };
 }
 
 export function updateDebt(state, id, patch) {
@@ -434,27 +450,25 @@ export function removeNote(state, id) {
 /**
  * Apply the daily THB→MXN rate (MXN per 1 THB) to the current month onward.
  * Months the user typed a rate into (`rateManual`) and all past months keep
- * their own rate. Returns the same object when nothing changes.
+ * their own rate. A month nobody edited is not stored for it: only its rate is
+ * kept, in `settings.rates`, so it still follows corrections of the months
+ * before. Returns the same object when nothing changes.
  */
 export function applyLiveRate(state, fx, fromYm) {
   const rate = Math.round(Number(fx?.rate) * 10000) / 10000;
   if (!(rate > 0.2 && rate < 2) || state.settings.autoRate === false) return state;
-  const base = state.months[fromYm] ? state : materialize(state, fromYm);
-  let changed = base !== state;
-  const months = {};
-  for (const [ym, m] of Object.entries(base.months)) {
-    if (ym >= fromYm && !m.rateManual && m.rate !== rate) {
-      months[ym] = { ...m, rate };
-      changed = true;
-    } else {
-      months[ym] = m;
-    }
+  const next = {
+    ...state,
+    months: { ...state.months },
+    settings: { ...state.settings, defaultRate: rate, liveRate: { rate, day: fx.day, source: fx.source }, rates: { ...state.settings.rates, [fromYm]: rate } },
+  };
+  for (const [ym, m] of Object.entries(state.months)) {
+    if (ym >= fromYm && !m.rateManual) next.months[ym] = { ...m, rate };
   }
-  const prev = base.settings.liveRate;
-  const liveRate = { rate, day: fx.day, source: fx.source };
-  const sameLive = prev && prev.rate === rate && prev.day === liveRate.day && prev.source === liveRate.source;
-  if (!changed && base.settings.defaultRate === rate && sameLive) return state;
-  return { ...base, months, settings: { ...base.settings, defaultRate: rate, liveRate } };
+  for (const ym of Object.keys(next.settings.rates)) {
+    if (ym >= fromYm) next.settings.rates[ym] = rate;
+  }
+  return JSON.stringify(next) === JSON.stringify(state) ? state : next;
 }
 
 export function updateSettings(state, patch) {
@@ -511,6 +525,7 @@ export function makeBlank() {
       horizon: 12,
       autoRate: true,
       liveRate: null,
+      rates: {}, // daily rate per month ("YYYY-MM"), for months that are not stored
       incomeNet: null,
       cashOnHand: null,
       cashTHB: null,
@@ -552,8 +567,28 @@ function migrateThaiIncome(state) {
   return { ...state, settings, months };
 }
 
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** A stored month with a part missing must not blank the whole app. */
+function wholeMonth(m) {
+  const lists = Array.isArray(m.income) && Array.isArray(m.spend);
+  if (lists && isObj(m.debts) && isObj(m.bonus)) return m;
+  return {
+    ...m,
+    income: Array.isArray(m.income) ? m.income : [],
+    spend: Array.isArray(m.spend) ? m.spend : [],
+    debts: isObj(m.debts) ? m.debts : {},
+    bonus: isObj(m.bonus) ? m.bonus : {},
+  };
+}
+
 export function normalize(raw, seed) {
-  if (!raw || typeof raw !== "object" || !raw.months) return seed;
+  if (!isObj(raw) || !isObj(raw.months)) return seed;
+  const months = Object.fromEntries(
+    Object.entries(raw.months)
+      .filter(([, m]) => isObj(m))
+      .map(([ym, m]) => [ym, wholeMonth(m)])
+  );
   return migrateThaiIncome({
     ...seed,
     ...raw,
@@ -562,6 +597,6 @@ export function normalize(raw, seed) {
     debts: Array.isArray(raw.debts) ? raw.debts : seed.debts,
     bonusRules: Array.isArray(raw.bonusRules) ? raw.bonusRules : [],
     notes: Array.isArray(raw.notes) ? raw.notes : [],
-    months: raw.months && raw.months[START_MONTH] ? raw.months : { ...seed.months, ...(raw.months || {}) },
+    months: months[START_MONTH] ? months : { ...seed.months, ...months },
   });
 }
